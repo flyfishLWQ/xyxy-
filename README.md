@@ -1,3 +1,4 @@
+<img width="1869" height="1213" alt="pixelated-image_1797318262037" src="https://github.com/user-attachments/assets/06e6f59d-43a6-4377-94c9-fafc9ac00d5f" />
 \# 第二课堂 · 监控台
 
 
