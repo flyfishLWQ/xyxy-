@@ -124,38 +124,6 @@ pyinstaller --onefile --noconsole --name MonitorConsole \\
 
 产物 `dist/MonitorConsole.exe`，双击即用；`seen.json` 等数据文件生成在 exe 同目录。
 
-
-
-\## 发布到 GitHub
-
-
-
-1\. GitHub 新建\*\*空仓库\*\*（不勾选 README）；
-
-2\. 本地推送：
-
-&#x20;  ```bash
-
-&#x20;  git init \&\& git add . \&\& git commit -m "feat: 第二课堂监控台 v1.0"
-
-&#x20;  git branch -M main
-
-&#x20;  git remote add origin https://github.com/<用户名>/<仓库名>.git
-
-&#x20;  git push -u origin main
-
-&#x20;  ```
-
-3\. 打标签触发 Actions 自动构建并发布 Release：
-
-&#x20;  ```bash
-
-&#x20;  git tag v1.0.0 \&\& git push origin v1.0.0
-
-&#x20;  ```
-
-
-
 \## 常见问题
 
 
