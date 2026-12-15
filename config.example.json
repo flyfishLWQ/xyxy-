@@ -1,0 +1,11 @@
+{
+  "token": "your_app_token_here",
+  "pushplus_token": "your_pushplus_token_here",
+  "interval": 60,
+  "page_size": 20,
+  "max_pages": 10,
+  "full_scan": true,
+  "push_enabled": true,
+  "filter_categories": [],
+  "min_attend_time": 0
+}

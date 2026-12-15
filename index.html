@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第二课堂 · 监控台</title>
+<style>
+:root {
+  --bg: #0d1117; --surface: #161b22; --surface2: #21262d;
+  --border: #30363d; --border-light: #484f58;
+  --text: #e6edf3; --text-muted: #8b949e; --text-faint: #6e7681;
+  --dom: #2ea043; --dom-bg: rgba(46,160,67,0.15);
+  --blue: #58a6ff; --amber: #d29922; --red: #f85149; --violet: #a371f7;
+  --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--sans); background: var(--bg); color: var(--text); line-height: 1.5; min-height: 100vh; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--surface); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* Layout */
+header { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: rgba(13,17,23,0.85); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.brand svg { width: 28px; height: 28px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); background: var(--surface); }
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
+.pill.live .dot { background: var(--dom); box-shadow: 0 0 8px var(--dom); animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+.spacer { flex: 1; }
+.uptime { font-family: var(--mono); font-size: 13px; color: var(--text-muted); }
+.btn { padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; transition: all 0.15s; }
+.btn:hover { background: var(--surface2); border-color: var(--border-light); }
+.btn.primary { background: var(--dom); color: #fff; border-color: var(--dom); }
+.btn.primary:hover { filter: brightness(1.1); }
+.btn.stop { background: var(--red); color: #fff; border-color: var(--red); }
+
+main { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+/* Stats */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.stat { padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); position: relative; overflow: hidden; }
+.stat::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c, var(--dom)); }
+.stat .k { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.stat .v { font-size: 28px; font-weight: 700; font-family: var(--mono); margin-top: 4px; color: var(--c, var(--dom)); }
+.stat .s { font-size: 11px; color: var(--text-faint); margin-top: 4px; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
+.tab { padding: 10px 20px; font-size: 14px; font-weight: 600; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; transition: 0.15s; display: flex; align-items: center; gap: 8px; }
+.tab:hover { color: var(--text); }
+.tab.on { color: var(--dom); border-color: var(--dom); }
+.tab .cnt { font-size: 11px; font-family: var(--mono); padding: 2px 8px; border-radius: 999px; background: var(--surface2); border: 1px solid var(--border); }
+
+/* Content */
+section { display: none; animation: fadeIn 0.3s; }
+section.on { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Table */
+.table-wrap { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; max-height: 60vh; overflow-y: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 900px; }
+thead th { position: sticky; top: 0; z-index: 2; text-align: left; padding: 12px 16px; font-size: 11px; text-transform: uppercase; color: var(--text-faint); background: var(--surface2); border-bottom: 1px solid var(--border); }
+tbody td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tbody tr:hover { background: rgba(46,160,67,0.05); }
+tbody tr:last-child td { border-bottom: none; }
+.name { font-weight: 600; }
+.sub { font-size: 11px; color: var(--text-faint); margin-top: 2px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.badge.open { color: var(--red); background: rgba(248,81,73,0.15); border: 1px solid rgba(248,81,73,0.3); }
+.badge.soon { color: var(--amber); background: rgba(210,153,34,0.15); border: 1px solid rgba(210,153,34,0.3); }
+.badge.closed { color: var(--blue); background: rgba(88,166,255,0.15); border: 1px solid rgba(88,166,255,0.3); }
+.badge.running { color: var(--dom); background: var(--dom-bg); border: 1px solid rgba(46,160,67,0.3); }
+.badge.ended { color: var(--text-faint); background: var(--surface2); border: 1px solid var(--border); }
+.num { font-family: var(--mono); }
+.hours { font-family: var(--mono); font-weight: 700; color: var(--blue); }
+.empty { padding: 60px 20px; text-align: center; color: var(--text-faint); }
+
+/* Lists */
+.list { display: flex; flex-direction: column; gap: 12px; max-height: 60vh; overflow-y: auto; padding-right: 8px; }
+.item { padding: 14px 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); transition: 0.15s; }
+.item:hover { border-color: var(--border-light); transform: translateX(2px); }
+.item .t { font-weight: 600; margin-bottom: 4px; }
+.item .d { font-size: 12px; color: var(--text-muted); font-family: var(--mono); }
+
+/* Console */
+.console { font-family: var(--mono); font-size: 12px; line-height: 1.8; background: #05080a; color: #a0d0b0; border: 1px solid var(--border); border-radius: 12px; padding: 20px; height: 60vh; overflow-y: auto; }
+.console .time { color: #508060; }
+.console .INFO { color: #a0d0b0; }
+.console .WARNING { color: var(--amber); }
+.console .ERROR { color: var(--red); }
+
+/* Config */
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.card { padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.card h3 { font-size: 14px; margin-bottom: 20px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+.row { margin-bottom: 16px; }
+.row:last-child { margin-bottom: 0; }
+.row label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; }
+input, select { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px; outline: none; transition: 0.15s; }
+input:focus, select:focus { border-color: var(--dom); box-shadow: 0 0 0 3px var(--dom-bg); }
+.switch-row { display: flex; align-items: center; justify-content: space-between; }
+.switch { position: relative; width: 44px; height: 24px; border-radius: 999px; background: var(--border); cursor: pointer; transition: 0.2s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: 0.2s; }
+.switch.on { background: var(--dom); }
+.switch.on::after { left: 23px; }
+.btn-row { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+.mini { padding: 7px 14px; font-size: 12px; }
+
+/* Toast */
+.toasts { position: fixed; bottom: 24px; right: 24px; z-index: 100; display: flex; flex-direction: column; gap: 10px; max-width: 360px; }
+.toast { padding: 14px 18px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--dom); box-shadow: 0 10px 30px rgba(0,0,0,0.4); animation: slideIn 0.3s; }
+.toast.err { border-left-color: var(--red); }
+.toast .tt { font-weight: 700; font-size: 13px; margin-bottom: 3px; }
+.toast .td { font-size: 12px; color: var(--text-muted); }
+@keyframes slideIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 800px) {
+  .grid { grid-template-columns: 1fr; }
+  main { padding: 16px; }
+  header { padding: 12px 16px; gap: 10px; }
+  .uptime { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="var(--dom)" stroke-width="2.2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+    <span>监控台</span>
+  </div>
+  <span class="pill" id="connPill"><span class="dot"></span><span id="connTxt">连接中</span></span>
+  <div class="spacer"></div>
+  <div class="uptime" id="uptime">--:--:--</div>
+  <button class="btn" id="runBtn">启动</button>
+</header>
+
+<main>
+  <div class="stats" id="stats"></div>
+
+  <div class="tabs">
+    <button class="tab on" data-tab="act">活动列表 <span class="cnt" id="cntAct">0</span></button>
+    <button class="tab" data-tab="push">推送记录 <span class="cnt" id="cntPush">0</span></button>
+    <button class="tab" data-tab="log">运行日志</button>
+    <button class="tab" data-tab="cfg">系统配置</button>
+  </div>
+
+  <section id="tab-act" class="on">
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>活动名称</th><th>阶段</th><th>学时</th><th>报名时间</th><th>已报</th><th>地点</th><th>类别</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty hide" id="actEmpty">暂无活动数据</div>
+    </div>
+  </section>
+
+  <section id="tab-push">
+    <div class="list" id="pushList"></div>
+  </section>
+
+  <section id="tab-log">
+    <div class="console" id="console"></div>
+  </section>
+
+  <section id="tab-cfg">
+    <div class="grid">
+      <div class="card">
+        <h3>⚙️ 运行参数</h3>
+        <div class="row"><label>轮询间隔 (秒)</label><input type="number" id="cfgInterval" min="10" max="3600"></div>
+        <div class="row"><label>最大翻页数</label><input type="number" id="cfgPages" min="1" max="50"></div>
+        <div class="row switch-row"><label style="margin:0">全量扫描模式</label><div class="switch" id="cfgFullScan"></div></div>
+        <div class="row switch-row"><label style="margin:0">启用微信推送</label><div class="switch" id="cfgPush"></div></div>
+        <div class="btn-row"><button class="btn primary mini" id="saveCfg">应用配置</button></div>
+      </div>
+      <div class="card">
+        <h3>🔑 Token 管理</h3>
+        <div class="row"><label>App-Token 状态</label><div id="tokApp" style="font-size:13px;color:var(--text-muted)">检测中...</div></div>
+        <div class="row"><label>更新 App-Token</label><input type="password" id="newApp" placeholder="留空则不修改"></div>
+        <div class="row" style="margin-top:20px"><label>PushPlus Token 状态</label><div id="tokPush" style="font-size:13px;color:var(--text-muted)">检测中...</div></div>
+        <div class="row"><label>更新 PushPlus Token</label><input type="password" id="newPush" placeholder="留空则不修改"></div>
+        <div class="btn-row">
+          <button class="btn mini" id="saveTok">保存 Token</button>
+          <button class="btn mini" id="testPush">发送测试推送</button>
+          <button class="btn mini" id="clearSeen" style="color:var(--red)">清空已见记录</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+
+const state = { data: null, prevLogs: 0 };
+
+function fmtTime(ts) {
+  if (!ts) return "-";
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, "0");
+  return `${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function fmtUp(s) {
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+  return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`;
+}
+
+function phaseClass(p) {
+  if (p.includes("报名中")) return "open";
+  if (p.includes("报名未开始")) return "soon";
+  if (p.includes("报名已结束")) return "closed";
+  if (p.includes("活动进行中")) return "running";
+  return "ended";
+}
+
+function toast(title, desc, err=false) {
+  const el = document.createElement("div");
+  el.className = "toast" + (err ? " err" : "");
+  el.innerHTML = `<div class="tt">${title}</div><div class="td">${desc}</div>`;
+  $("#toasts").appendChild(el);
+  setTimeout(() => { el.style.opacity = 0; setTimeout(() => el.remove(), 300); }, 3500);
+}
+
+async function api(path, opts={}) {
+  try {
+    const r = await fetch(path, opts);
+    return await r.json();
+  } catch (e) {
+    return { ok: false, msg: e.message };
+  }
+}
+
+function render() {
+  const d = state.data;
+  if (!d) return;
+
+  // Header
+  const pill = $("#connPill");
+  const txt = $("#connTxt");
+  if (d.running) { pill.className = "pill live"; txt.textContent = "运行中"; }
+  else { pill.className = "pill"; txt.textContent = "已暂停"; }
+
+  $("#uptime").textContent = fmtUp(d.uptime);
+  const btn = $("#runBtn");
+  btn.textContent = d.running ? "暂停" : "启动";
+  btn.className = "btn" + (d.running ? " stop" : " primary");
+
+  // Stats
+  const regOpen = d.activities.filter(a => a.phase.includes("报名中")).length;
+  const regSoon = d.activities.filter(a => a.phase.includes("报名未开始")).length;
+  $("#stats").innerHTML = `
+    <div class="stat" style="--c:var(--dom)"><div class="k">已知活动</div><div class="v">${d.seen_count}</div><div class="s">基线总数</div></div>
+    <div class="stat" style="--c:var(--blue)"><div class="k">本轮抓取</div><div class="v">${d.activities.length}</div><div class="s">当前在线</div></div>
+    <div class="stat" style="--c:var(--red)"><div class="k">正在报名</div><div class="v">${regOpen}</div><div class="s">可立即抢</div></div>
+    <div class="stat" style="--c:var(--amber)"><div class="k">即将开放</div><div class="v">${regSoon}</div><div class="s">提前蹲守</div></div>
+    <div class="stat" style="--c:var(--violet)"><div class="k">累计推送</div><div class="v">${d.pushes.length}</div><div class="s">发送记录</div></div>
+  `;
+
+  // Activities
+  $("#cntAct").textContent = d.activities.length;
+  $("#actEmpty").classList.toggle("hide", d.activities.length > 0);
+  $("#tbody").innerHTML = d.activities.map(a => `
+    <tr>
+      <td><div class="name">${a.name}</div><div class="sub">${a.id.slice(-8)}</div></td>
+      <td><span class="badge ${phaseClass(a.phase)}">${a.phase}</span></td>
+      <td><span class="hours">${a.hours}</span></td>
+      <td class="num" style="font-size:11px">${fmtTime(a.regStart)}<br>~ ${fmtTime(a.regEnd)}</td>
+      <td class="num">${a.mem}</td>
+      <td style="color:var(--text-muted)">${a.loc}</td>
+      <td style="color:var(--text-faint);font-size:12px">${a.cat}</td>
+    </tr>
+  `).join("");
+
+  // Pushes
+  $("#cntPush").textContent = d.pushes.length;
+  $("#pushList").innerHTML = d.pushes.map(p => `
+    <div class="item">
+      <div class="t">${p.title} <span class="badge ${p.status==='ok'?'running':'ended'}" style="margin-left:8px">${p.status}${p.control?' · 系统':''}</span></div>
+      <div class="d">${fmtTime(p.t)}</div>
+    </div>
+  `).join("") || '<div class="empty">暂无推送记录</div>';
+
+  // Logs (only append new)
+  const con = $("#console");
+  if (d.logs.length > state.prevLogs) {
+    const newLogs = d.logs.slice(state.prevLogs);
+    newLogs.forEach(l => {
+      const div = document.createElement("div");
+      div.innerHTML = `<span class="time">[${fmtTime(l.t)}]</span> <span class="${l.level}">${l.level.padEnd(7)}</span> ${l.msg}`;
+      con.appendChild(div);
+    });
+    state.prevLogs = d.logs.length;
+    con.scrollTop = con.scrollHeight;
+  }
+
+  // Config
+  if (!$("#cfgInterval").value) {
+    $("#cfgInterval").value = d.cfg.interval;
+    $("#cfgPages").value = d.cfg.max_pages;
+    $("#cfgFullScan").classList.toggle("on", d.cfg.full_scan);
+    $("#cfgPush").classList.toggle("on", d.cfg.push_enabled);
+  }
+}
+
+async function loadTokens() {
+  const t = await api("/api/tokens");
+  if (t.app_token) {
+    $("#tokApp").innerHTML = t.app_token.set
+      ? `✅ 已配置 <span style="color:var(--text-faint)">(来源: ${t.app_token.source})</span>`
+      : "❌ 未配置";
+  }
+  if (t.pushplus_token) {
+    $("#tokPush").innerHTML = t.pushplus_token.set
+      ? `✅ 已配置 <span style="color:var(--text-faint)">(来源: ${t.pushplus_token.source})</span>`
+      : "❌ 未配置";
+  }
+}
+
+// Polling
+async function poll() {
+  const d = await api("/api/state");
+  if (d.running !== undefined) {
+    state.data = d;
+    render();
+  }
+}
+
+// Events
+$("#runBtn").onclick = async () => {
+  const action = state.data?.running ? "/api/stop" : "/api/start";
+  const r = await api(action, { method: "POST" });
+  toast(r.running ? "已启动" : "已暂停", "监控状态已更新");
+};
+
+$$(".tab").forEach(t => t.onclick = () => {
+  $$(".tab").forEach(x => x.classList.remove("on"));
+  t.classList.add("on");
+  $$("section").forEach(s => s.classList.remove("on"));
+  $(`#tab-${t.dataset.tab}`).classList.add("on");
+});
+
+$$("#cfgFullScan, #cfgPush").forEach(s => s.onclick = () => s.classList.toggle("on"));
+
+$("#saveCfg").onclick = async () => {
+  const r = await api("/api/config", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      interval: +$("#cfgInterval").value,
+      max_pages: +$("#cfgPages").value,
+      full_scan: $("#cfgFullScan").classList.contains("on"),
+      push_enabled: $("#cfgPush").classList.contains("on")
+    })
+  });
+  toast(r.ok ? "配置已保存" : "保存失败", r.msg || "下一轮生效", !r.ok);
+};
+
+$("#saveTok").onclick = async () => {
+  const body = {};
+  const a = $("#newApp").value.trim();
+  const p = $("#newPush").value.trim();
+  if (a) body.app_token = a;
+  if (p) body.pushplus_token = p;
+  if (!Object.keys(body).length) return toast("未输入", "请填写至少一个 Token", true);
+  const r = await api("/api/tokens", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (r.ok) {
+    toast("Token 已更新", r.written.join(", ") + "，自动生效");
+    $("#newApp").value = $("#newPush").value = "";
+    loadTokens();
+  } else {
+    toast("更新失败", r.msg, true);
+  }
+};
+
+$("#testPush").onclick = async () => {
+  const r = await api("/api/push/test", { method: "POST" });
+  toast(r.ok ? "测试推送已发送" : "发送失败", "请检查微信", !r.ok);
+};
+
+$("#clearSeen").onclick = async () => {
+  if (!confirm("确定要清空所有已见记录吗？下一轮将重建基线。")) return;
+  const r = await api("/api/seen/clear", { method: "POST" });
+  toast("已清空", `清除了 ${r.cleared} 条记录`);
+  state.prevLogs = 0;
+  $("#console").innerHTML = "";
+};
+
+// Init
+loadTokens();
+poll();
+setInterval(poll, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+build/
+dist/
+*.spec
+.idea/
+.DS_Store
+seen.json
+seen.json.bak
+seen.json.tmp
+token.txt
+pushplus.txt
+config.json
+monitor.log
+crash.log
